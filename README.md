@@ -16,4 +16,8 @@ Compile with:
 latexmk -pdf flat_paper.tex
 ```
 
+## Status
+
 The current draft is essay-first: it develops the historical framing, theoretical argument, and experimental plan before adding actual benchmark results.
+
+At the moment, the paper sits at roughly 7 pages in the ICML layout and is intentionally stopping short of a results section until the experiment design is finalized.
