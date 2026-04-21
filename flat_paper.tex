@@ -1,0 +1,254 @@
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{array}
+
+% We use the ICML layout as a clean conference-style format, but keep the
+% draft honest by rendering it as a preprint rather than as an accepted paper.
+\usepackage[preprint]{icml2026}
+
+\icmltitlerunning{Transformers and the Chomsky Hierarchy}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Computational Expressivity of Transformer-Based Language Models: A Formal Analysis Through the Chomsky Hierarchy}
+
+\begin{icmlauthorlist}
+\icmlauthor{Rishi Ahuja}{dept}
+\icmlauthor{Gaurav}{dept}
+\icmlauthor{Mohit Kumar}{dept}
+\icmlauthor{Anish Ranjan}{dept}
+\icmlauthor{Priyansh Kumar}{dept}
+\icmlauthor{Hiten Janjua}{dept}
+\end{icmlauthorlist}
+
+\icmlaffiliation{dept}{Department of Information Technology, Formal Languages and Automata Theory --- Semester IV}
+
+\icmlcorrespondingauthor{Rishi Ahuja}{rishi.ahuja@notlisted.invalid}
+
+\icmlkeywords{Formal Language Theory, Chomsky Hierarchy, Transformers, Large Language Models, Automata Theory}
+
+\vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+This essay examines a foundational FLAT question for the age of large language models: how should transformer-based models be understood through the Chomsky hierarchy? Rather than forcing one fixed label onto all transformer systems, the paper argues that the answer depends on the computational setting being analyzed, because a bare model, a prompted model, and a chain-of-thought-enabled model are not the same object. After revisiting the hierarchy as a theory of memory and tracing its movement from linguistic theory into computer science, the paper compares classical automata with the practical and theoretical behavior of transformers. It then proposes the Hierarchy Evaluation Suite, a later experimental framework for testing formal-language recognition across language classes, input lengths, and prompting protocols. The central claim is that the Chomsky hierarchy remains a valuable explanatory and diagnostic tool, but it is not by itself a complete classificatory language for modern transformer systems.
+\end{abstract}
+
+\section{Introduction}
+
+Few ideas in formal language theory are as influential as the Chomsky hierarchy. It is one of the first major structures taught in automata theory because it gives a precise answer to a difficult question: how much memory does a machine need in order to recognize a language? In classroom form, the answer becomes a ladder. Regular languages sit at the bottom, context-free languages come next, then context-sensitive languages, and finally recursively enumerable languages at the top \citep{chomsky1956,chomsky1963}. The hierarchy is powerful not because it offers a vague ranking of ``easy'' and ``hard'' languages, but because each step upward corresponds to a stronger model of storage and control.
+
+For decades, this ladder has been useful because the objects being classified were also relatively clean. A finite automaton has finite control. A pushdown automaton has a stack. A Turing machine has an unbounded tape. The boundaries are not always easy to prove, but the machines themselves are conceptually crisp. Transformer-based language models make the picture less tidy. They are not described naturally as finite automata, pushdown automata, or Turing machines, yet they routinely produce language that appears structured, nested, and even rule-governed \citep{vaswani2017}. That makes the hierarchy an attractive lens for studying them, but it also makes careless classification unusually easy.
+
+This creates the central tension of the paper. If a model can often handle bracket matching, code generation, or symbolic tasks over finite inputs, should we say that it behaves like a context-free machine? If formal results show limitations on standard transformers, should we place them lower in the hierarchy? And what happens when prompting changes the model's behavior, or when the model is allowed to write out intermediate reasoning before producing its answer \citep{wei2022,merrill2024cot}? Those questions sound simple, but each hides an ambiguity about what exactly counts as the machine under study.
+
+The aim of this paper is therefore not to force a premature final label, but to clarify the terms of the debate. We argue that the question ``Where does a transformer belong in the Chomsky hierarchy?'' becomes meaningful only after we specify what computational object we are studying. A bare transformer, a prompted transformer, and a chain-of-thought system should not be treated as if they were the same machine. That distinction organizes the rest of the paper and leads to its main thesis: the hierarchy is still useful, but it must be applied with more care than in the classical automata setting.
+
+\section{A Short History of Formal Language Theory}
+
+The history of formal language theory is interesting partly because it began in one domain and became indispensable in another. The hierarchy is usually introduced today through automata, grammars, and compiler design. Historically, however, it emerged from questions about the formal description of language itself. In his 1956 paper, Noam Chomsky proposed several increasingly powerful models for the description of language and helped establish the idea that not all grammars are computationally equal \citep{chomsky1956}. Later work with Marcel-Paul Sch{\"u}tzenberger gave the theory a deeper algebraic foundation and helped solidify the treatment of context-free languages as a central class \citep{chomsky1963}.
+
+At roughly the same moment, another line of work was clarifying the simplest end of the hierarchy. Stephen Kleene's treatment of finite automata and regular events helped connect algebraic notation with machine behavior \citep{kleene1956}. That bridge turned out to be enormously practical. What students now call a regular expression is not just a handy piece of syntax for searching text; it is part of a much older theoretical story about which patterns can be recognized with finite memory and which cannot.
+
+One of the most striking historical facts is that a framework born in linguistic theory became essential in computer science. Regular languages became the language of lexical analysis and regular expressions. Context-free grammars became the backbone of parser design. Turing machines, although highly idealized, became the standard model for defining computability itself. In other words, a theory built to ask what form natural language may take ended up shaping how programming languages are compiled and how computation is formalized.
+
+There is also a second historical shift worth noting. Early formal language theory often focused on grammars, but classroom intuition today often comes from machines and memory. This change is helpful. A grammar-based description tells us how sentences can be generated. A machine-based description tells us what kind of storage or control is needed to recognize them. For the present paper, the memory view is especially useful, because modern debates about transformers are really debates about what sort of state, recursion, and counting these models can simulate.
+
+\begin{table}[t]
+\caption{A short timeline connecting classical formal language theory to the modern transformer debate.}
+\label{tab:timeline}
+\centering
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.10\linewidth}
+                >{\raggedright\arraybackslash}p{0.24\linewidth}
+                >{\raggedright\arraybackslash}p{0.50\linewidth}@{}}
+\toprule
+Year & Milestone & Why it matters here \\
+\midrule
+1956 & Chomsky's ``three models'' \citep{chomsky1956} & Gives the earliest clear stratification of language-description formalisms by power. \\
+1956 & Kleene on finite automata and regular events \citep{kleene1956} & Connects symbolic expressions with finite-state recognition, which later becomes central to regular expressions and lexical analysis. \\
+1963 & Chomsky--Sch{\"u}tzenberger theory \citep{chomsky1963} & Deepens the formal study of context-free languages and keeps hierarchical structure at the center of the field. \\
+2017 & Transformer architecture introduced \citep{vaswani2017} & Reopens old questions in a new setting: what kinds of structure can a non-recurrent neural model really compute? \\
+2020--2024 & Modern expressivity results \citep{hahn2020,strobl2024,merrill2024cot} & Show that the answer depends strongly on the formal assumptions and on whether intermediate reasoning is allowed. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{The Chomsky Hierarchy as a Ladder of Memory}
+
+The Chomsky hierarchy can be read as a hierarchy of memory. Every step upward allows the machine to store or manipulate more information than the level below it. This interpretation is not the whole story, but it is the clearest one for comparing classical automata with neural sequence models.
+
+\begin{table}[t]
+\caption{A simple memory-based view of the Chomsky hierarchy.}
+\label{tab:hierarchy}
+\centering
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.10\linewidth}
+                >{\raggedright\arraybackslash}p{0.21\linewidth}
+                >{\raggedright\arraybackslash}p{0.27\linewidth}
+                >{\raggedright\arraybackslash}p{0.26\linewidth}@{}}
+\toprule
+Type & Machine & Memory intuition & Example language \\
+\midrule
+Type-3 & Finite automaton & Fixed and finite state only & Strings ending in $ab$; even number of $a$'s \\
+Type-2 & Pushdown automaton & Finite control plus a stack & Balanced parentheses; $a^n b^n$ \\
+Type-1 & Linear bounded automaton & Tape bounded by input length & $a^n b^n c^n$ \\
+Type-0 & Turing machine & Unbounded tape and general computation & Recursively enumerable sets \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Regular languages are the simplest class. A finite automaton cannot push symbols onto a stack or write to a tape. It only moves between finitely many states. This makes regular languages good at expressing local patterns, repeated motifs, and bounded-style constraints, but weak at tracking unbounded nested structure. For instance, a finite automaton can recognize whether a string ends in a certain suffix, or whether the number of $a$'s is even, but it cannot generally count an arbitrary number of matching opens and closes.
+
+Context-free languages become possible once a stack is added. The classic example is balanced parentheses. Every opening bracket can be pushed onto the stack, and every closing bracket can pop one symbol off. The language $a^n b^n$ is another standard example: the machine pushes one symbol for each $a$, then pops one for each $b$. The key idea is that stack memory supports nested dependency. It remembers depth, not just surface position.
+
+Context-sensitive languages require more power. A linear bounded automaton may use memory proportional to the input length, which is enough to handle patterns such as $a^n b^n c^n$. Finally, recursively enumerable languages are the class associated with Turing machines, the standard model of unrestricted effective computation. This level is not merely ``bigger memory.'' It marks a shift into fully general algorithmic procedure.
+
+Seen this way, the hierarchy is not just a list of grammar types. It is a scale of representational burden. The lower levels capture local and limited dependencies; the higher levels capture deeper forms of structure, bookkeeping, and algorithmic reasoning. That is why the hierarchy still matters when discussing large language models. The real question is not whether a model produces fluent text. The question is what kind of underlying bookkeeping it can reliably perform.
+
+A simple comparison makes this concrete. Consider three tasks that all look short on paper. The first asks whether a string ends in \texttt{ab}; a finite automaton can solve this by keeping only a tiny amount of recent history. The second asks whether a string belongs to $a^n b^n$; now the machine must remember how many $a$'s it saw before the $b$'s begin. The third asks whether a string belongs to $a^n b^n c^n$; now the bookkeeping must coordinate three linked segments rather than two. The surface descriptions are all brief, but the memory burden changes dramatically from one task to the next.
+
+\section{Why Transformers Complicate the Classical Picture}
+
+Transformers were introduced as sequence models built around self-attention rather than recurrence or convolution \citep{vaswani2017}. This architectural decision changed modern natural language processing. It allowed efficient parallel computation, strong scaling behavior, and dramatic gains in language modeling and downstream tasks. In practice, transformers seem to handle many patterns that look structurally rich: long-distance agreement, nested formatting, code syntax, and multi-step reasoning.
+
+At first glance, this success invites a simple conclusion: perhaps transformers should be placed high in the hierarchy. But that conclusion is too quick. A standard transformer has a fixed number of layers, fixed-width representations, and no explicit stack. It does not read an input symbol, update a classical control state, and push or pop from a memory object in the way an automaton does. Instead, it computes vector representations through repeated attention and feed-forward operations.
+
+That difference matters. A model may perform well on finite samples of a formally difficult language without having the asymptotic computational power associated with the classical machine that recognizes the language. In ordinary language, this means that success on many test examples is not the same as possessing the right abstract mechanism. A student can memorize many examples of balanced strings without knowing the general algorithm for recognizing every balanced string. A neural model can do something similar.
+
+Transformers therefore create a mismatch between empirical behavior and formal classification. On finite benchmarks they may look surprisingly capable. Under certain mathematical assumptions, however, standard fixed-depth architectures can still be limited in what they recognize in the limit of arbitrary input length. The debate becomes even more complicated once prompting and intermediate token generation enter the picture.
+
+A useful example is balanced parentheses. The string \texttt{(()())} is valid, while \texttt{())(()} is not. A model can get many such cases correct by learning surface habits: counting how many opening and closing symbols appear, noticing short local motifs, or memorizing common shapes. But these shortcuts are not the same as a general stack-based procedure. Equal counts alone are not enough; the invalid string \texttt{())(()} has the same number of opening and closing brackets as a valid one. The real challenge is not just matching totals, but preserving the correct nesting order as depth increases.
+
+This is why finite benchmark success can be deceptive. A model may look context-free on short examples and still fail once nesting becomes deeper or the strings become less familiar. In effect, the Chomsky hierarchy asks a harder question than an ordinary benchmark does. It does not ask whether a system succeeds often. It asks what kind of mechanism would be needed to succeed in general.
+
+\section{What Theory Has Already Shown}
+
+Recent theoretical work makes one point very clear: the expressive power of transformers depends heavily on the precise assumptions built into the model. Questions of depth, precision, attention mechanism, positional encoding, and the availability of intermediate computation all matter \citep{strobl2024}. Because of this, claims about ``what transformers can do'' must always be read carefully.
+
+The literature contains both strong positive and strong negative results. On one side, attention-based architectures have been shown to be Turing complete under sufficiently strong assumptions about the model and its arithmetic or representational resources \citep{perez2021}. On the other side, work grounded in circuit complexity gives restrictive upper bounds for more realistic or more tightly specified transformer settings, including saturated-attention and log-precision variants \citep{merrill2022,merrill2023}. These results do not truly contradict each other. Rather, they show that the answer changes when the computational model changes.
+
+One influential result is due to \citet{hahn2020}, who studied the limits of self-attention for formal language recognition. Under standard asymptotic assumptions, the paper shows that self-attention models cannot in general recognize some simple periodic regular languages or handle basic hierarchical structure unless important resources, such as layers or heads, scale with input length. This result is important because it blocks a careless narrative. If even some regular patterns become problematic in theory, then it is not safe to say that practical transformer success automatically places the model high in the hierarchy.
+
+At the same time, later work shows that the story is not simply one of weakness. The survey by \citet{strobl2024} collects a growing body of results showing that small architectural changes can shift the picture dramatically. Some variants remain limited; others gain more power through additional mechanisms such as different positional encodings, looping, or altered attention behavior. In other words, there is no single theorem that settles the question once and for all for every transformer-like model.
+
+An especially important development comes from work on chain-of-thought or scratchpad-style intermediate generation. Empirically, \citet{wei2022} showed that allowing large language models to produce intermediate reasoning steps can significantly improve performance on difficult tasks. Theoretically, \citet{merrill2024cot} show that this kind of intermediate generation changes expressive power as well. The amount of extra power depends on how many intermediate decoding steps are allowed. The result is crucial for our paper because it means that the computational status of a transformer can change when the model is no longer forced to answer immediately after reading the input.
+
+This theoretical landscape suggests a disciplined conclusion. The phrase ``transformer-based language model'' hides too many distinctions. A fixed-depth encoder evaluated in one shot is not the same object as a decoder allowed to write out a long chain of reasoning. Once those systems are separated, the apparent paradox becomes easier to understand.
+
+\section{Why a Single Placement Is Misleading}
+
+The temptation to place transformers at one fixed level of the hierarchy comes from the elegance of the hierarchy itself. It is satisfying to label a machine and move on. For modern language models, however, that move compresses away the most important part of the problem.
+
+\paragraph{Bare transformer.}
+A bare transformer is the cleanest object for formal analysis. It takes an input and computes an output through a fixed architecture. In this setting, formal limitations are easiest to state, because the model does not get extra turns to externalize reasoning. If we ask where \emph{this} system belongs, the answer may be lower than popular intuition suggests. The model can succeed impressively on finite tasks while still lacking the asymptotic mechanisms associated with stacks or general sequential computation.
+
+\paragraph{Prompted transformer.}
+Prompting changes the effective computation even when the underlying weights stay fixed. A carefully designed prompt can decompose a task, insert examples, define a format, or turn a recognition problem into a stepwise instruction-following problem. The resulting system is still not equivalent to a classical pushdown automaton or Turing machine in any literal sense, but it is no longer fair to analyze it as if nothing changed. The prompt has become part of the computational setup.
+
+\paragraph{Chain-of-thought transformer.}
+Once the model is allowed to generate intermediate text and condition on that generated text, the difference becomes more than cosmetic. Intermediate tokens can function like a temporary working memory, albeit an unusual one. They are not a hidden stack in the classical automata-theoretic sense, but they can act as externally visible scratch space. This is precisely why the chain-of-thought setting should not be collapsed into the same category as immediate-answer inference \citep{merrill2024cot}.
+
+\paragraph{Tool-augmented system.}
+There is an even stronger version that this paper only notes briefly: a transformer connected to external tools, code interpreters, or symbolic solvers is a hybrid system. At that point, classifying the whole system by the bare neural core alone becomes highly misleading. The surrounding tools may provide the bookkeeping or algorithmic power that the model by itself does not have.
+
+These distinctions lead to the paper's main conceptual claim: transformers do not occupy one stable place in the Chomsky hierarchy unless we first specify what counts as the machine. The hierarchy still helps us ask the right questions, but it does not provide a single label that remains valid across all modes of use.
+
+\begin{table}[t]
+\caption{Why the same underlying model can look different under different inference protocols.}
+\label{tab:protocols}
+\centering
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.18\linewidth}
+                >{\raggedright\arraybackslash}p{0.24\linewidth}
+                >{\raggedright\arraybackslash}p{0.40\linewidth}@{}}
+\toprule
+Object of analysis & Extra working space during inference & Most reasonable interpretation \\
+\midrule
+Bare transformer & None beyond the model's fixed internal activations & Best setting for clean asymptotic analysis of the architecture itself \\
+Prompted transformer & Task instructions and exemplars placed in context & Studies how the model uses decomposition and in-context guidance, not only raw architecture \\
+Chain-of-thought transformer & Intermediate generated tokens used as visible scratch space & Studies a system with externalized temporary workspace and multi-step self-conditioning \\
+Tool-augmented transformer & External programs, search, code, or symbolic modules & Best viewed as a hybrid computational system rather than a single automaton-like object \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Languages, Natural Language, and Related Perspectives}
+
+At this point, an important clarification is needed. The formal languages used in automata theory are not the same thing as natural language in all its richness. A language like $a^n b^n$ is valuable because it isolates one structural property very cleanly. English, Hindi, or German do not arrive in such a purified form. Natural language mixes syntax, semantics, ambiguity, world knowledge, discourse, and performance limitations all at once. For that reason, a model may be good at natural-language tasks while still being inconsistent on sharply controlled formal-language tasks, and the reverse can also be true.
+
+This distinction matters for two reasons. First, it keeps us from making exaggerated claims. If a model handles ordinary prose well, that does not automatically mean it has solved the recursion and bookkeeping problems highlighted by formal language theory. Second, it explains why formal benchmarks are still useful even though everyday language is not literally a Dyck language or the language $a^n b^n c^n$. Formal languages are not meant to imitate all of natural language. They are meant to isolate one structural demand at a time. In that sense, they function like conceptual laboratory instruments.
+
+There is also a deeper linguistic point. The question of whether natural language as a whole fits neatly into a single formal class has long been debated, and classic arguments suggest that simple context-free characterizations are not always sufficient \citep{shieber1985}. That history is worth remembering because it shows that even before transformers existed, the relation between formal hierarchy and natural language was already subtle. The hierarchy remains extremely useful, but it was never a perfect one-line summary of all linguistic reality.
+
+Seen against this background, the recent literature on transformers can be organized into a few broad strands. One strand asks whether attention-based architectures can be very powerful in principle, sometimes even reaching Turing-complete behavior under strong assumptions \citep{perez2021}. A second strand asks the opposite question: under more realistic constraints, what can such models \emph{not} do, or what complexity classes bound them from above \citep{hahn2020,merrill2022,merrill2023}? A third strand is more practical and empirical, asking how well transformers actually behave on symbolic and structural tasks in finite settings \citep{wei2022}. Finally, newer work asks how much the answer changes once intermediate reasoning or scratchpad generation is allowed \citep{merrill2024cot}.
+
+This paper sits closest to the meeting point of those strands. It does not deny the practical success of transformers, nor does it assume that one impossibility result settles the matter. Instead, it takes the hierarchy seriously as a descriptive framework, while also accepting that real transformer systems are shaped by prompting, decoding, and externalized reasoning. That is exactly why the paper's central claim is a claim about \emph{conditions of analysis}, not just about a single architecture in isolation.
+
+\section{A Planned Evaluation Framework: The Hierarchy Evaluation Suite}
+
+This draft intentionally stops one step before full experimentation. The current goal is to build the conceptual framing and the paper structure first, and then add experiments later without changing the argument of the paper. To support that later stage, we propose a benchmark plan called the \emph{Hierarchy Evaluation Suite} (HES).
+
+HES is designed around a simple principle: each family of test strings should correspond to a specific kind of memory demand. Instead of using only natural language tasks, HES uses small, controlled formal-language recognition problems. This makes it easier to separate real generalization from surface imitation.
+
+\begin{table}[t]
+\caption{Planned benchmark families for the Hierarchy Evaluation Suite (HES).}
+\label{tab:hes}
+\centering
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.17\linewidth}
+                >{\raggedright\arraybackslash}p{0.27\linewidth}
+                >{\raggedright\arraybackslash}p{0.40\linewidth}@{}}
+\toprule
+Class & Example tasks & What the task is meant to probe \\
+\midrule
+Regular & Even number of $a$'s, strings in $(ab)^*$, fixed-suffix tests & Local state tracking and periodic finite-state behavior \\
+Context-free & Balanced parentheses, Dyck fragments, $a^n b^n$ & Stack-like counting and nested dependency \\
+Context-sensitive & $a^n b^n c^n$, limited copy patterns & Coordination across multiple unbounded segments \\
+Type-0 (theory only) & Not used for the first benchmark round & Finite tests do not by themselves establish Turing completeness \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The suite should compare at least three evaluation settings. The first is a direct-answer setting, where the model must classify a string immediately. The second is a prompted setting, where the task is explained with examples. The third is a chain-of-thought setting, where the model is explicitly asked to reason step by step before committing to an answer. This structure will let us test the core claim of the paper: the answer changes depending on what computational protocol the model is allowed to use.
+
+The benchmark should also vary input length and nesting depth. A model that succeeds on short balanced strings but fails as depth grows is telling us something important. The same is true for a model that gets many training-style examples right but collapses when the pattern is stretched beyond familiar lengths. The main dependent variable need not be complicated at first. Accuracy, failure type, and sensitivity to prompt format will already provide valuable evidence.
+
+A disciplined first experimental round should follow a few simple rules. Positive and negative examples should be length-matched, so the model cannot cheat by relying on superficial cues such as string size alone. Training-style examples, if used, should be separated from harder extrapolation examples, so that the evaluation can distinguish interpolation from genuine generalization. Finally, the output format should be strict and uniform, such as a required \texttt{yes}/\texttt{no} membership judgment, because loose natural-language answers make automatic evaluation noisy and can hide failure behind verbosity.
+
+The interpretation of the results should be just as disciplined as the benchmark design. If a bare model performs well on regular tasks but degrades sharply on context-free tasks, that would fit the intuition that local or finite-state structure is easier for it than true stack-like behavior. If performance improves dramatically once chain-of-thought prompting is enabled, that would support the paper's broader claim that intermediate generated text changes the effective computation being carried out. If success disappears when the input length grows beyond familiar examples, that would suggest memorization or shallow pattern recognition rather than robust formal generalization.
+
+It is also important not to over-read a single kind of failure. For example, if a model performs poorly even on regular languages in a direct-answer setting, that does not automatically prove a deep formal limitation. It may instead reflect output-format confusion, weak prompting, or inconsistent evaluation. That is exactly why HES should compare several prompting protocols side by side. The point is not merely to ask whether the model got the answer right, but to ask \emph{under what computational conditions} it got the answer right.
+
+One methodological caution is necessary. Type-0 power should not be claimed casually. A finite benchmark can show that a system solves many hard-looking tasks, but it cannot prove unrestricted Turing completeness. For that reason, the first experimental phase of HES should focus on regular, context-free, and context-sensitive families, while the Type-0 discussion remains theoretical unless supported by much stronger evidence.
+
+\section{Discussion}
+
+The Chomsky hierarchy still matters for at least three reasons. First, it gives clean benchmark languages whose structure is understood in advance. Second, it clarifies what sort of memory a task appears to require. Third, it prevents vague marketing language from replacing precise computational questions. If we want to ask whether a model ``really understands'' structure, the hierarchy helps convert that slogan into sharper claims about state, recursion, storage, and generalization.
+
+At the same time, the hierarchy also has clear limits when applied to large language models. It was designed to classify language families and abstract machines, not interactive probabilistic systems whose behavior depends on prompts, decoding strategies, and auxiliary tools. A transformer can also be good in a practical sense without lining up neatly with a single classical class. That is not a flaw in the hierarchy. It simply means that the hierarchy and the model live at slightly different levels of description.
+
+This mismatch may be why current work increasingly connects transformer analysis not only to classical formal language theory but also to circuit complexity and related frameworks \citep{strobl2024,merrill2024cot}. Such perspectives may describe the computational profile of transformers more directly than a strict one-label placement inside the classical ladder. Even so, abandoning the hierarchy entirely would be a mistake. For a course in formal languages and automata theory, it remains the best first lens for separating local pattern-matching from deeper forms of symbolic bookkeeping.
+
+What this paper therefore supports is a layered reading, not a yes-or-no verdict. If the question is whether transformers can look structurally competent on finite tasks, the answer is clearly yes. If the question is whether one practical success story settles their asymptotic place in the hierarchy, the answer is clearly no. Between those two extremes lies the real intellectual work of the topic: specifying the computational conditions carefully enough that formal classification and empirical behavior can be discussed in the same sentence without confusion.
+
+\section{Conclusion}
+
+This paper has argued that the Chomsky hierarchy remains deeply relevant for thinking about transformer-based language models, but not in the simplest possible way. The hierarchy gives a powerful vocabulary for discussing memory, recursion, and recognition. It helps explain why balanced parentheses, periodic regular patterns, and multi-segment dependencies are not all the same kind of problem. Just as importantly, it gives us a principled way to ask what kind of computation a model appears to be carrying out, rather than stopping at the fact that it often gives a convincing answer.
+
+The main conclusion is that transformers should not be assigned one fixed location in the hierarchy without first specifying the computational setting. A bare transformer, a prompted transformer, and a chain-of-thought-enabled transformer are not equivalent objects for formal analysis. Once that distinction is made, the apparent paradox becomes less mysterious. The hierarchy is still useful, but it is being asked to classify a family of systems much more varied than the classical automata it was originally built to describe.
+
+In the next stage of this project, the planned HES benchmark can turn this essay-style analysis into an empirical study. That later stage will test how performance changes with language class, input length, nesting depth, and prompting method. For now, the essential point is already clear: the most important question is not simply ``Where do transformers belong?'' but rather ``Which transformer-like system are we talking about, and under what computational rules?'' That is the question this paper is designed to sharpen, and it is the question that should guide the experimental phase when the time comes.
+
+\bibliographystyle{icml2026}
+\bibliography{flat_refs}
+
+\end{document}

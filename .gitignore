@@ -1,0 +1,19 @@
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+
+# Generated PDFs and downloaded archives
+*.pdf
+*.zip
+
+# Source reading material and unused template examples
+icml2025/
+example_paper.tex
+example_paper.bib
+
